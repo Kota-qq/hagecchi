@@ -2,18 +2,19 @@ import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AppState, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { addDays, newGame, settle, toDateKey, type GameState } from './src/game';
-import { applyReminder } from './src/notify';
+import { addDays, hasTakenToday, newGame, settle, toDateKey, type GameState } from './src/game';
+import { applyReminders } from './src/notify';
+import { DEFAULT_REMINDERS, type Reminders } from './src/reminders';
 import CalendarScreen from './src/screens/CalendarScreen';
 import HomeScreen from './src/screens/HomeScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
-import { DEFAULT_REMINDER, loadReminder, loadState, saveReminder, saveState, type Reminder } from './src/storage';
+import { loadReminders, loadState, saveReminders, saveState } from './src/storage';
 import TabBar, { type Tab } from './src/TabBar';
 import { BG } from './src/theme';
 
 export default function App() {
   const [state, setState] = useState<GameState | null>(null);
-  const [reminder, setReminder] = useState<Reminder>(DEFAULT_REMINDER);
+  const [reminders, setReminders] = useState<Reminders>(DEFAULT_REMINDERS);
   const [lost, setLost] = useState(0);
   const [tab, setTab] = useState<Tab>('home');
   // 隠しメニューで日付をずらして試すためのずれ(保存しない)
@@ -43,31 +44,47 @@ export default function App() {
 
   useEffect(() => {
     (async () => {
+      // 通知の設定を先に読む。state が入った時点で、正しい設定で予約し直すため
+      setReminders(await loadReminders());
       const day = toDateKey(new Date());
       const saved = await loadState();
       if (saved) runSettle(saved, day);
       else commit(newGame(day));
-      setReminder(await loadReminder());
     })();
     // 起動時に1回だけ読む
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // 通知の予約を作り直す。今日飲んだかは、隠しメニューのずれを入れない本当の今日で見る
+  const remindersRef = useRef(reminders);
+  remindersRef.current = reminders;
+  const refreshNotifications = useCallback(() => {
+    const s = stateRef.current;
+    if (!s) return;
+    applyReminders(remindersRef.current, hasTakenToday(s, toDateKey(new Date())), false).catch(() => undefined);
+  }, []);
+
+  // 飲んだとき・設定を変えたときに予約し直す
+  useEffect(refreshNotifications, [state?.takenDates, reminders, refreshNotifications]);
+
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => {
-      if (s === 'active' && stateRef.current) runSettle(stateRef.current);
+      if (s !== 'active' || !stateRef.current) return;
+      runSettle(stateRef.current);
+      refreshNotifications(); // 2週間先まで予約を延ばす
     });
     return () => sub.remove();
-  }, [runSettle]);
+  }, [runSettle, refreshNotifications]);
 
-  const changeReminder = async (r: Reminder) => {
-    setReminder(r);
-    await saveReminder(r);
-    const ok = await applyReminder(r).catch(() => false);
+  const changeReminders = async (r: Reminders) => {
+    setReminders(r);
+    await saveReminders(r);
+    const taken = state ? hasTakenToday(state, toDateKey(new Date())) : false;
+    const ok = await applyReminders(r, taken, true).catch(() => false);
     if (!ok) {
-      const off = { ...r, enabled: false };
-      setReminder(off);
-      await saveReminder(off);
+      const off = { times: r.times.map((t) => ({ ...t, enabled: false })) };
+      setReminders(off);
+      await saveReminders(off);
       Alert.alert('通知を送れません', '設定アプリで「ハゲっち」の通知を許可してください。');
     }
   };
@@ -95,7 +112,7 @@ export default function App() {
             />
           )}
           {state && tab === 'calendar' && <CalendarScreen state={state} day={today()} />}
-          {tab === 'settings' && <SettingsScreen reminder={reminder} onChange={changeReminder} />}
+          {tab === 'settings' && <SettingsScreen reminders={reminders} onChange={changeReminders} />}
         </View>
         <TabBar tab={tab} onChange={setTab} />
       </SafeAreaView>
