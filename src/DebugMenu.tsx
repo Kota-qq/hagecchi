@@ -30,7 +30,7 @@ export default function DebugMenu({ state, day, dayOffset, onChange, onShiftDay,
       </View>
       <View style={styles.wrap}>
         <Btn label="1日進める" onPress={() => onShiftDay(1)} />
-        <Btn label="今日の「飲んだ」を取り消す" onPress={() => onChange({ ...state, lastTakenDate: null })} />
+        <Btn label="今日の「飲んだ」を取り消す" onPress={() => onChange({ ...state, lastTakenDate: null, takenDates: state.takenDates.filter((d) => d !== day) })} />
         <Btn label="はじめから" onPress={onReset} />
       </View>
     </View>

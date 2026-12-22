@@ -12,6 +12,10 @@ export type GameState = {
   lastTakenDate: string | null;
   /** 飲み忘れの判定を済ませた最後の日 (YYYY-MM-DD) */
   settledThrough: string;
+  /** 始めた日 (YYYY-MM-DD)。カレンダーで、これより前は飲み忘れにしない */
+  startDate: string;
+  /** 飲んだ日の一覧 (YYYY-MM-DD、古い順)。カレンダー用 */
+  takenDates: string[];
 };
 
 /** 端末の時刻での日付を YYYY-MM-DD で返す */
@@ -34,7 +38,7 @@ export function addDays(key: string, n: number): string {
 }
 
 export function newGame(today: string): GameState {
-  return { hairs: 0, round: 1, lastTakenDate: null, settledThrough: addDays(today, -1) };
+  return { hairs: 0, round: 1, lastTakenDate: null, settledThrough: addDays(today, -1), startDate: today, takenDates: [] };
 }
 
 /**
@@ -64,7 +68,12 @@ export function hasTakenToday(state: GameState, today: string): boolean {
 /** 「飲んだ!」。1日1回だけ1本増える。365本で止まり、進化を待つ。 */
 export function takePill(state: GameState, today: string): GameState {
   if (hasTakenToday(state, today)) return state;
-  return { ...state, hairs: Math.min(GOAL, state.hairs + 1), lastTakenDate: today };
+  return {
+    ...state,
+    hairs: Math.min(GOAL, state.hairs + 1),
+    lastTakenDate: today,
+    takenDates: [...state.takenDates, today],
+  };
 }
 
 export function canEvolve(state: GameState): boolean {
@@ -99,10 +108,41 @@ export function parseState(raw: unknown): GameState | null {
   if (!Number.isInteger(s.round) || (s.round as number) < 1) return null;
   if (!(s.lastTakenDate === null || isDate(s.lastTakenDate))) return null;
   if (!isDate(s.settledThrough)) return null;
-  return {
-    hairs: s.hairs as number,
-    round: s.round as number,
-    lastTakenDate: s.lastTakenDate as string | null,
-    settledThrough: s.settledThrough as string,
-  };
+  const lastTakenDate = s.lastTakenDate as string | null;
+  const settledThrough = s.settledThrough as string;
+  // 飲んだ日の一覧がない古い保存データは、最後に飲んだ日だけで始める
+  let takenDates: string[];
+  if (s.takenDates === undefined) takenDates = lastTakenDate ? [lastTakenDate] : [];
+  else if (Array.isArray(s.takenDates) && s.takenDates.every(isDate)) takenDates = s.takenDates as string[];
+  else return null;
+  let startDate: string;
+  if (s.startDate === undefined) {
+    const first = takenDates[0];
+    const afterSettled = addDays(settledThrough, 1);
+    startDate = first && first < afterSettled ? first : afterSettled;
+  } else if (isDate(s.startDate)) startDate = s.startDate as string;
+  else return null;
+  return { hairs: s.hairs as number, round: s.round as number, lastTakenDate, settledThrough, startDate, takenDates };
+}
+
+export type DayStatus = 'taken' | 'missed' | 'today' | 'future' | 'before';
+
+/** カレンダーの1日の状態 */
+export function dayStatus(state: GameState, taken: ReadonlySet<string>, date: string, today: string): DayStatus {
+  if (taken.has(date)) return 'taken';
+  if (date > today) return 'future';
+  if (date === today) return 'today';
+  if (date < state.startDate) return 'before';
+  return 'missed';
+}
+
+/** 今日から数えて何日続けて飲んでいるか(今日まだなら昨日から数える) */
+export function streak(taken: ReadonlySet<string>, today: string): number {
+  let d = taken.has(today) ? today : addDays(today, -1);
+  let n = 0;
+  while (taken.has(d)) {
+    n += 1;
+    d = addDays(d, -1);
+  }
+  return n;
 }

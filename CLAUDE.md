@@ -24,10 +24,12 @@
 - 進化の条件は「365日連続」ではなく「髪が365本になったとき」
 
 ## 構成
-- `App.tsx` 画面(1画面だけ)。タイトルを長押しすると隠しメニュー
+- `App.tsx` 状態の読み書きとタブの切り替え。画面は `src/screens/`(そだてる・カレンダー・設定)、下のタブは `src/TabBar.tsx`
+- そだてるタブのタイトルを長押しすると隠しメニュー
 - `src/game.ts` 育成のルール(増える・抜ける・進化)。純粋な関数だけ。テストは `src/game.test.ts`
 - `src/Character.tsx` キャラの SVG(`design/*.py` を移したもの)
-- `src/storage.ts` 端末への保存(AsyncStorage)、`src/notify.ts` 毎日の通知、`src/DebugMenu.tsx` 隠しメニュー
+- `src/storage.ts` 端末への保存(AsyncStorage)、`src/notify.ts` 毎日の通知、`src/DebugMenu.tsx` 隠しメニュー、`src/theme.ts` 画面の色
+- タブは Expo Router を使わず自前(画面が3つだけなので)。増えてきたら Expo Router に移す
 - Expo SDK 58。Expo の API は版ごとに変わるので、記憶でなく `node_modules` の型か https://docs.expo.dev/versions/v58.0.0/ を見る
 - 部品の追加は `npx expo install <名前>`(Expo Go に入っているものだけ使う)
 
@@ -47,6 +49,7 @@ PATH に `~/.local/bin` を入れてから使う。
 
 ## 今の状態
 2026-12-23 最小の試作ができた(`prototype` ブランチ)。飲んだボタン、髪の増減、進化、毎日の通知、隠しメニュー。
+同日、本人の希望でタブ切り替え(そだてる・カレンダー・設定)とカレンダー(飲んだ日・忘れた日、連続日数)を追加。
 Node は `~/.local/bin/node`(WSL 用)。`/mnt/c` の Windows 版 npm は使わない。
 
 ## 次にやること

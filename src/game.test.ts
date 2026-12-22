@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  addDays, canEvolve, evolve, milestoneOf, newGame, parseState, settle, takePill, toDateKey,
+  addDays, canEvolve, dayStatus, streak, evolve, milestoneOf, newGame, parseState, settle, takePill, toDateKey,
   type GameState,
 } from './game.ts';
 
@@ -80,7 +80,7 @@ test('壊れた保存データは読み込まない', () => {
   assert.equal(parseState(null), null);
   assert.equal(parseState({ hairs: -1, round: 1, lastTakenDate: null, settledThrough: D }), null);
   assert.equal(parseState({ hairs: 3, round: 1, lastTakenDate: 'x', settledThrough: D }), null);
-  const ok = { hairs: 3, round: 1, lastTakenDate: null, settledThrough: D };
+  const ok = { hairs: 3, round: 1, lastTakenDate: null, settledThrough: D, startDate: D, takenDates: [] };
   assert.deepEqual(parseState(ok), ok);
 });
 
@@ -120,14 +120,49 @@ test('節目の手前は前の見た目のまま', () => {
 });
 
 test('いろいろな壊れ方の保存データを弾く', () => {
-  const ok = { hairs: 3, round: 1, lastTakenDate: D, settledThrough: D };
+  const ok = { hairs: 3, round: 1, lastTakenDate: D, settledThrough: D, startDate: D, takenDates: [D] };
   const bad: unknown[] = [
     'text', [1, 2], 42,
     { ...ok, hairs: 366 }, { ...ok, hairs: 1.5 }, { ...ok, hairs: '3' },
     { ...ok, round: 0 }, { ...ok, lastTakenDate: 20261223 },
     { ...ok, settledThrough: undefined }, { ...ok, settledThrough: '2026-13-45' },
     { ...ok, lastTakenDate: '2027-02-30' },
+    { ...ok, takenDates: 'x' }, { ...ok, takenDates: ['2026-12-32'] }, { ...ok, startDate: 5 },
   ];
   for (const b of bad) assert.equal(parseState(b), null, JSON.stringify(b));
   assert.deepEqual(parseState(ok), ok);
+});
+
+test('飲んだ日が一覧に残る', () => {
+  let s = takePill(game(), D);
+  s = takePill(s, D);
+  s = takePill(s, addDays(D, 2));
+  assert.deepEqual(s.takenDates, [D, addDays(D, 2)]);
+});
+
+test('一覧のない古い保存データは、最後に飲んだ日から作り直す', () => {
+  const old = { hairs: 3, round: 1, lastTakenDate: '2026-12-20', settledThrough: '2026-12-22' };
+  const s = parseState(old);
+  assert.deepEqual(s?.takenDates, ['2026-12-20']);
+  assert.equal(s?.startDate, '2026-12-20');
+  const never = parseState({ ...old, lastTakenDate: null });
+  assert.deepEqual([never?.takenDates, never?.startDate], [[], '2026-12-23']);
+});
+
+test('カレンダーの日の状態', () => {
+  const s = game({ startDate: '2026-12-10' });
+  const taken = new Set(['2026-12-11']);
+  const t = '2026-12-13';
+  assert.equal(dayStatus(s, taken, '2026-12-09', t), 'before');
+  assert.equal(dayStatus(s, taken, '2026-12-10', t), 'missed');
+  assert.equal(dayStatus(s, taken, '2026-12-11', t), 'taken');
+  assert.equal(dayStatus(s, taken, t, t), 'today');
+  assert.equal(dayStatus(s, taken, '2026-12-14', t), 'future');
+});
+
+test('連続日数は、今日まだ飲んでいなければ昨日から数える', () => {
+  const taken = new Set(['2026-12-20', '2026-12-21', '2026-12-22']);
+  assert.equal(streak(taken, '2026-12-23'), 3);
+  assert.equal(streak(new Set([...taken, '2026-12-23']), '2026-12-23'), 4);
+  assert.equal(streak(taken, '2026-12-25'), 0);
 });
