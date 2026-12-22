@@ -1,0 +1,18 @@
+{
+  "expo": {
+    "name": "ハゲっち",
+    "slug": "hagecchi",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "io.github.kotaqq.hagecchi"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "backgroundColor": "#fffdf8"
+  }
+}

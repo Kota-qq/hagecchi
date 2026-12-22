@@ -7,3 +7,13 @@ dist/
 *.p8
 *.p12
 *.mobileprovision
+web-build/
+expo-env.d.ts
+.metro-health-check*
+*.tsbuildinfo
+*.key
+*.pem
+.DS_Store
+npm-debug.*
+/ios
+/android

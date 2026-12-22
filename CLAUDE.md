@@ -24,10 +24,19 @@
 - 進化の条件は「365日連続」ではなく「髪が365本になったとき」
 
 ## 構成
-未定(最初の試作で決める)
+- `App.tsx` 画面(1画面だけ)。タイトルを長押しすると隠しメニュー
+- `src/game.ts` 育成のルール(増える・抜ける・進化)。純粋な関数だけ。テストは `src/game.test.ts`
+- `src/Character.tsx` キャラの SVG(`design/*.py` を移したもの)
+- `src/storage.ts` 端末への保存(AsyncStorage)、`src/notify.ts` 毎日の通知、`src/DebugMenu.tsx` 隠しメニュー
+- Expo SDK 58。Expo の API は版ごとに変わるので、記憶でなく `node_modules` の型か https://docs.expo.dev/versions/v58.0.0/ を見る
+- 部品の追加は `npx expo install <名前>`(Expo Go に入っているものだけ使う)
 
 ## コマンド
-未定(最初の試作で決める)
+PATH に `~/.local/bin` を入れてから使う。
+- `npx expo start` 開発サーバー(iPhone の Expo Go で QR を読む)
+- `npm test` 育成ルールのテスト
+- `npm run typecheck` 型チェック
+- `npx expo-doctor` 設定の確認
 
 ## ルール
 - 本名の名字・勤務先の社内情報を入れない
@@ -37,15 +46,10 @@
 - 薬の効果をうたわない。特定の薬の名前を出さない。髪の増減はゲームの演出だと書く
 
 ## 今の状態
-2026-12-23 プロジェクトを作成。キャラと育ち方の絵ができた(`design/`、未コミット)。アプリの中身はまだない。
+2026-12-23 最小の試作ができた(`prototype` ブランチ)。飲んだボタン、髪の増減、進化、毎日の通知、隠しメニュー。
 Node は `~/.local/bin/node`(WSL 用)。`/mnt/c` の Windows 版 npm は使わない。
 
 ## 次にやること
-1. ブランチを切り、`design/` と CLAUDE.md をコミットして push し、画像の URL を本人に伝える(スマホで見るため)
-2. Expo(TypeScript)のひな形を作り、最小の試作を作る
-   - 「飲んだ!」ボタン → 髪が1本ぴょんと生える、本数の表示
-   - 飲み忘れた日は3本抜ける(0本より下にはしない)
-   - 毎日決めた時刻の通知
-   - 動作確認用に、本数を変えて30・100・200・365本と進化後を見られる隠しメニュー
-3. 本人が iPhone の Expo Go で触って指摘する。母艦の WSL は mirrored ネットワーク
-4. 指摘を直したら TestFlight(Apple Developer Program の登録が必要)
+1. 本人が iPhone の Expo Go で触って指摘する。母艦の WSL は mirrored ネットワーク
+2. 名前(ハゲっちのままか)と広告を入れるかを本人が決める
+3. 指摘を直したら TestFlight(Apple Developer Program の登録が必要)

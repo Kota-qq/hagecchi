@@ -1,0 +1,85 @@
+/// <reference types="node" />
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  addDays, canEvolve, evolve, milestoneOf, newGame, parseState, settle, takePill, toDateKey,
+  type GameState,
+} from './game.ts';
+
+const D = '2026-12-23';
+const game = (over: Partial<GameState> = {}): GameState => ({ ...newGame(D), ...over });
+
+test('飲んだら1本増え、同じ日に2回押しても増えない', () => {
+  const s1 = takePill(game(), D);
+  assert.equal(s1.hairs, 1);
+  assert.equal(takePill(s1, D).hairs, 1);
+  assert.equal(takePill(s1, addDays(D, 1)).hairs, 2);
+});
+
+test('始めた日は飲み忘れにならない', () => {
+  assert.equal(settle(game({ hairs: 5 }), D).lost, 0);
+});
+
+test('昨日飲んでいれば抜けない', () => {
+  const s = takePill(game({ hairs: 5 }), D);
+  const r = settle(s, addDays(D, 1));
+  assert.equal(r.lost, 0);
+  assert.equal(r.state.hairs, 6);
+});
+
+test('飲み忘れた日1日につき3本抜ける', () => {
+  const s = takePill(game({ hairs: 10 }), D); // 23日に飲んで 11本
+  const r = settle(s, addDays(D, 3)); // 24, 25 日を忘れた
+  assert.equal(r.lost, 6);
+  assert.equal(r.state.hairs, 5);
+});
+
+test('0本より下にはならない', () => {
+  const r = settle(game({ hairs: 2 }), addDays(D, 5));
+  assert.equal(r.state.hairs, 0);
+  assert.equal(r.lost, 2);
+});
+
+test('同じ日に何度判定しても二重に抜けない', () => {
+  const r1 = settle(game({ hairs: 20 }), addDays(D, 2));
+  const r2 = settle(r1.state, addDays(D, 2));
+  assert.equal(r1.lost, 6); // 23, 24 日を忘れた
+  assert.equal(r2.lost, 0);
+});
+
+test('365本で止まり、進化すると2周目の1本になる', () => {
+  const s = takePill(game({ hairs: 364 }), D);
+  assert.equal(s.hairs, 365);
+  assert.equal(takePill(s, addDays(D, 1)).hairs, 365);
+  assert.ok(canEvolve(s));
+  const e = evolve(s);
+  assert.deepEqual([e.round, e.hairs], [2, 1]);
+  assert.equal(evolve(game({ hairs: 100 })).round, 1);
+});
+
+test('進化後は忘れても周が戻らない', () => {
+  const r = settle(game({ round: 2, hairs: 1 }), addDays(D, 10));
+  assert.deepEqual([r.state.round, r.state.hairs], [2, 0]);
+});
+
+test('節目の見た目', () => {
+  assert.equal(milestoneOf(29), 'none');
+  assert.equal(milestoneOf(30), 'bedhead');
+  assert.equal(milestoneOf(100), 'nest');
+  assert.equal(milestoneOf(200), 'chicks');
+  assert.equal(milestoneOf(365), 'flock');
+});
+
+test('日付は月またぎ・年またぎでも正しく進む', () => {
+  assert.equal(addDays('2026-12-31', 1), '2027-01-01');
+  assert.equal(addDays('2027-03-01', -1), '2027-02-28');
+  assert.equal(toDateKey(new Date(2026, 0, 5, 23, 59)), '2026-01-05');
+});
+
+test('壊れた保存データは読み込まない', () => {
+  assert.equal(parseState(null), null);
+  assert.equal(parseState({ hairs: -1, round: 1, lastTakenDate: null, settledThrough: D }), null);
+  assert.equal(parseState({ hairs: 3, round: 1, lastTakenDate: 'x', settledThrough: D }), null);
+  const ok = { hairs: 3, round: 1, lastTakenDate: null, settledThrough: D };
+  assert.deepEqual(parseState(ok), ok);
+});
