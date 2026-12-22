@@ -1,0 +1,9 @@
+.claude/settings.local.json
+.harness/
+node_modules/
+.env*
+.expo/
+dist/
+*.p8
+*.p12
+*.mobileprovision
