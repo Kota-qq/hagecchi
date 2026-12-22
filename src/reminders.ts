@@ -16,7 +16,7 @@ export const DEFAULT_REMINDERS: Reminders = { times: [{ hour: 21, minute: 0, ena
 
 export type PlannedNotification = { date: string; hour: number; minute: number; title: string; body: string };
 
-const BODIES = [
+export const BODIES = [
   '今日の分、飲んだ? 髪が待ってるよ',
   'まだみたい… 髪がそわそわしてるよ',
   '今日のうちに飲まないと、明日3本抜けちゃう!',

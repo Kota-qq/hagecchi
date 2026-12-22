@@ -11,16 +11,18 @@ const LABELS = ['1回目', '2回目', '3回目'];
 const hhmm = (t: { hour: number; minute: number }) => `${String(t.hour).padStart(2, '0')}:${String(t.minute).padStart(2, '0')}`;
 
 export default function SettingsScreen({ reminders, onChange: save }: Props) {
-  // 「1回目・2回目…」が時刻の順になるよう、いつも早い順に並べて保存する
-  const onChange = (r: Reminders) =>
-    save({ times: [...r.times].sort((x, y) => x.hour * 60 + x.minute - (y.hour * 60 + y.minute)) });
   // 時刻を選んでいる行と、選び途中の時刻。「決定」を押すまで保存しない
   const [editing, setEditing] = useState<{ index: number; date: Date } | null>(null);
+  // 「1回目・2回目…」が時刻の順になるよう、いつも早い順に並べて保存する
+  // 並びが変わると行の番号がずれるので、変えたら時刻の選択は閉じる
+  const onChange = (r: Reminders) => {
+    setEditing(null);
+    save({ times: [...r.times].sort((x, y) => x.hour * 60 + x.minute - (y.hour * 60 + y.minute)) });
+  };
   const times = reminders.times;
 
   const update = (index: number, t: ReminderTime) => onChange({ times: times.map((x, i) => (i === index ? t : x)) });
   const remove = (index: number) => {
-    setEditing(null);
     onChange({ times: times.filter((_, i) => i !== index) });
   };
   const add = () => {
@@ -39,7 +41,6 @@ export default function SettingsScreen({ reminders, onChange: save }: Props) {
   const decide = () => {
     if (!editing) return;
     update(editing.index, { hour: editing.date.getHours(), minute: editing.date.getMinutes(), enabled: true });
-    setEditing(null);
   };
 
   return (

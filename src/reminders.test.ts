@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_REMINDERS, PLAN_DAYS, activeTimes, parseReminders, planNotifications, type Reminders } from './reminders.ts';
+import { BODIES, DEFAULT_REMINDERS, PLAN_DAYS, activeTimes, parseReminders, planNotifications, type Reminders } from './reminders.ts';
 
 const D = '2026-12-23';
 const r = (...times: [number, number, boolean?][]): Reminders => ({
@@ -50,7 +50,39 @@ test('全部オフなら何も予約しない', () => {
 test('保存データの読み込み: 古い形・新しい形・壊れた形', () => {
   assert.deepEqual(parseReminders({ hour: 9, minute: 30, enabled: true }), r([9, 30]));
   assert.deepEqual(parseReminders(r([10, 0], [12, 0, false])), r([10, 0], [12, 0, false]));
-  for (const bad of [null, 'x', { times: [] }, r([1, 0], [2, 0], [3, 0], [4, 0]), { times: [{ hour: 24, minute: 0, enabled: true }] }]) {
-    assert.deepEqual(parseReminders(bad), DEFAULT_REMINDERS);
+  assert.deepEqual(parseReminders(r([0, 0], [23, 59])), r([0, 0], [23, 59]));
+  const t = (o: object) => ({ hour: 9, minute: 0, enabled: true, ...o });
+  const bad: unknown[] = [
+    null, 'x', { times: [] }, { times: 'x' }, r([1, 0], [2, 0], [3, 0], [4, 0]),
+    { times: [t({ hour: 24 })] }, { times: [t({ minute: 60 })] }, { times: [t({ hour: -1 })] },
+    { times: [t({ hour: 1.5 })] }, { times: [t({ hour: '9' })] }, { times: [{ hour: 9, minute: 0 }] },
+    { times: [t({}), t({ minute: 99 })] }, { hour: 24, minute: 0, enabled: true },
+  ];
+  for (const b of bad) {
+    assert.deepEqual(parseReminders(b), DEFAULT_REMINDERS, JSON.stringify(b));
   }
+});
+
+test('過ぎた時刻があっても、文言は何回目の時刻かで決まる', () => {
+  const today = planNotifications(r([10, 0], [12, 0], [21, 0]), D, 11 * 60, false).filter((p) => p.date === D);
+  assert.deepEqual(today.map((p) => p.body), [BODIES[1], BODIES[2]]);
+});
+
+test('オフの時刻が間にあっても、番号は詰める', () => {
+  const today = planNotifications(r([10, 0], [12, 0, false], [21, 0]), D, 0, false).filter((p) => p.date === D);
+  assert.deepEqual(today.map((p) => p.body), [BODIES[0], BODIES[1]]);
+});
+
+test('23:59 なら今日の分はなく、明日から14日分が続けて並ぶ', () => {
+  const plan = planNotifications(r([10, 0]), D, 1439, false);
+  assert.equal(plan.length, PLAN_DAYS - 1);
+  assert.equal(plan[0].date, '2026-12-24');
+  assert.equal(new Set(plan.map((p) => p.date)).size, plan.length);
+});
+
+test('activeTimes は渡した配列を書き換えない', () => {
+  const input = r([22, 0], [10, 0]);
+  const copy = structuredClone(input);
+  activeTimes(input);
+  assert.deepEqual(input, copy);
 });

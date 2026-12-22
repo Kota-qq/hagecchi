@@ -28,7 +28,7 @@
 - そだてるタブのタイトルを長押しすると隠しメニュー
 - `src/game.ts` 育成のルール(増える・抜ける・進化)。純粋な関数だけ。テストは `src/game.test.ts`
 - `src/Character.tsx` キャラの SVG(`design/*.py` を移したもの)
-- `src/storage.ts` 端末への保存(AsyncStorage)、`src/reminders.ts` 通知の時刻と予約の一覧を決めるルール(テストは `src/reminders.test.ts`)、`src/notify.ts` 通知の予約、`src/DebugMenu.tsx` 隠しメニュー、`src/theme.ts` 画面の色
+- `src/storage.ts` 端末への保存(AsyncStorage)、`src/reminders.ts` 通知の時刻と予約の一覧を決めるルール(テストは `src/reminders.test.ts`)、`src/reschedule.ts` 予約し直す手順(テストあり)、`src/notify.ts` expo-notifications とのつなぎ、`src/DebugMenu.tsx` 隠しメニュー、`src/theme.ts` 画面の色
 - タブは Expo Router を使わず自前(画面が3つだけなので)。増えてきたら Expo Router に移す
 - Expo SDK 58。Expo の API は版ごとに変わるので、記憶でなく `node_modules` の型か https://docs.expo.dev/versions/v58.0.0/ を見る
 - 部品の追加は `npx expo install <名前>`(Expo Go に入っているものだけ使う)

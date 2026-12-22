@@ -64,8 +64,8 @@ export default function App() {
     applyReminders(remindersRef.current, hasTakenToday(s, toDateKey(new Date())), false).catch(() => undefined);
   }, []);
 
-  // 飲んだとき・設定を変えたときに予約し直す
-  useEffect(refreshNotifications, [state?.takenDates, reminders, refreshNotifications]);
+  // 起動したとき・飲んだときに予約し直す(設定を変えたときは changeReminders が予約する)
+  useEffect(refreshNotifications, [state?.takenDates, refreshNotifications]);
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => {
