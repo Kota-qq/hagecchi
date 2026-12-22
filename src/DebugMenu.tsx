@@ -21,7 +21,7 @@ export default function DebugMenu({ state, day, dayOffset, onChange, onShiftDay,
     <View style={styles.box}>
       <Text style={styles.head}>隠しメニュー</Text>
       <Text style={styles.info}>
-        今日 {day}{dayOffset ? `(${dayOffset > 0 ? '+' : ''}${dayOffset}日)` : ''} / 最後に飲んだ日 {state.lastTakenDate ?? 'なし'}
+        今日 {day}{dayOffset ? `(${dayOffset > 0 ? '+' : ''}${dayOffset}日)` : ''} / 最後に飲んだ日 {state.takenDates.at(-1) ?? 'なし'}
       </Text>
       <View style={styles.wrap}>
         {PRESETS.map(([label, round, hairs]) => (
@@ -30,7 +30,7 @@ export default function DebugMenu({ state, day, dayOffset, onChange, onShiftDay,
       </View>
       <View style={styles.wrap}>
         <Btn label="1日進める" onPress={() => onShiftDay(1)} />
-        <Btn label="今日の「飲んだ」を取り消す" onPress={() => onChange({ ...state, lastTakenDate: null, takenDates: state.takenDates.filter((d) => d !== day) })} />
+        <Btn label="今日の「飲んだ」を取り消す" onPress={() => onChange({ ...state, takenDates: state.takenDates.filter((d) => d !== day) })} />
         <Btn label="はじめから" onPress={onReset} />
       </View>
     </View>

@@ -68,7 +68,7 @@ export default function CalendarScreen({ state, day }: Props) {
 
         <View style={styles.legend}>
           <Legend status="taken" label="飲んだ" />
-          <Legend status="missed" label="忘れた(−3本)" />
+          <Legend status="missed" label="忘れた" />
           <Legend status="today" label="今日" />
         </View>
       </View>
@@ -106,12 +106,10 @@ function Legend({ status, label }: { status: DayStatus; label: string }) {
   );
 }
 
-const dayStyles = StyleSheet.create({
+const dayStyles: Partial<Record<DayStatus, object>> = StyleSheet.create({
   taken: { backgroundColor: MINT, borderColor: INK, borderWidth: 2.5 },
-  missed: {},
   today: { borderColor: INK, borderWidth: 2.5, borderStyle: 'dashed' },
-  future: {},
-  before: {},
+  // missed は下の赤い点だけ、future と before は飾りなし
 });
 
 const styles = StyleSheet.create({

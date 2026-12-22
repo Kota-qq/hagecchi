@@ -8,13 +8,11 @@ export type GameState = {
   hairs: number;
   /** 1 = 1周目、2 以上 = 進化後 */
   round: number;
-  /** 最後に「飲んだ!」を押した日 (YYYY-MM-DD) */
-  lastTakenDate: string | null;
   /** 飲み忘れの判定を済ませた最後の日 (YYYY-MM-DD) */
   settledThrough: string;
   /** 始めた日 (YYYY-MM-DD)。カレンダーで、これより前は飲み忘れにしない */
   startDate: string;
-  /** 飲んだ日の一覧 (YYYY-MM-DD、古い順)。カレンダー用 */
+  /** 飲んだ日の一覧 (YYYY-MM-DD、古い順、重複なし)。「今日飲んだか」もここで見る */
   takenDates: string[];
 };
 
@@ -38,22 +36,19 @@ export function addDays(key: string, n: number): string {
 }
 
 export function newGame(today: string): GameState {
-  return { hairs: 0, round: 1, lastTakenDate: null, settledThrough: addDays(today, -1), startDate: today, takenDates: [] };
+  return { hairs: 0, round: 1, settledThrough: addDays(today, -1), startDate: today, takenDates: [] };
 }
 
-/**
- * 前回の判定から昨日までの、飲まなかった日の数だけ髪を抜く。
- * 「飲んだ!」は必ず settle のあとに呼ぶので、判定していない日のうち飲んだ日は lastTakenDate だけになる。
- */
+/** 前回の判定から昨日までの、飲まなかった日の数だけ髪を抜く */
 export function settle(state: GameState, today: string): { state: GameState; lost: number } {
   const from = dayNumber(state.settledThrough) + 1;
   const to = dayNumber(today) - 1;
   if (to < from) return { state, lost: 0 };
-  let missed = to - from + 1;
-  if (state.lastTakenDate) {
-    const taken = dayNumber(state.lastTakenDate);
-    if (taken >= from && taken <= to) missed -= 1;
-  }
+  const takenInRange = state.takenDates.filter((d) => {
+    const n = dayNumber(d);
+    return n >= from && n <= to;
+  }).length;
+  const missed = to - from + 1 - takenInRange;
   const hairs = Math.max(0, state.hairs - missed * LOSS_PER_MISSED_DAY);
   return {
     state: { ...state, hairs, settledThrough: addDays(today, -1) },
@@ -62,7 +57,7 @@ export function settle(state: GameState, today: string): { state: GameState; los
 }
 
 export function hasTakenToday(state: GameState, today: string): boolean {
-  return state.lastTakenDate === today;
+  return state.takenDates.includes(today);
 }
 
 /** 「飲んだ!」。1日1回だけ1本増える。365本で止まり、進化を待つ。 */
@@ -71,8 +66,7 @@ export function takePill(state: GameState, today: string): GameState {
   return {
     ...state,
     hairs: Math.min(GOAL, state.hairs + 1),
-    lastTakenDate: today,
-    takenDates: [...state.takenDates, today],
+    takenDates: [...state.takenDates, today].sort(),
   };
 }
 
@@ -106,23 +100,27 @@ export function parseState(raw: unknown): GameState | null {
     typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && addDays(v, 0) === v;
   if (!Number.isInteger(s.hairs) || (s.hairs as number) < 0 || (s.hairs as number) > GOAL) return null;
   if (!Number.isInteger(s.round) || (s.round as number) < 1) return null;
-  if (!(s.lastTakenDate === null || isDate(s.lastTakenDate))) return null;
   if (!isDate(s.settledThrough)) return null;
-  const lastTakenDate = s.lastTakenDate as string | null;
   const settledThrough = s.settledThrough as string;
-  // 飲んだ日の一覧がない古い保存データは、最後に飲んだ日だけで始める
-  let takenDates: string[];
-  if (s.takenDates === undefined) takenDates = lastTakenDate ? [lastTakenDate] : [];
-  else if (Array.isArray(s.takenDates) && s.takenDates.every(isDate)) takenDates = s.takenDates as string[];
-  else return null;
+  let dates: string[];
+  if (s.takenDates !== undefined) {
+    if (!Array.isArray(s.takenDates) || !s.takenDates.every(isDate)) return null;
+    dates = s.takenDates as string[];
+  } else {
+    // 一覧がない古い保存データは、最後に飲んだ日 (lastTakenDate) だけで始める
+    if (!(s.lastTakenDate === undefined || s.lastTakenDate === null || isDate(s.lastTakenDate))) return null;
+    dates = isDate(s.lastTakenDate) ? [s.lastTakenDate as string] : [];
+  }
+  const takenDates = [...new Set(dates)].sort();
   let startDate: string;
   if (s.startDate === undefined) {
+    // 古い保存データは、最初に飲んだ日か、判定済みの翌日の早いほうを始めた日にする
     const first = takenDates[0];
     const afterSettled = addDays(settledThrough, 1);
-    startDate = first && first < afterSettled ? first : afterSettled;
+    startDate = first !== undefined && first < afterSettled ? first : afterSettled;
   } else if (isDate(s.startDate)) startDate = s.startDate as string;
   else return null;
-  return { hairs: s.hairs as number, round: s.round as number, lastTakenDate, settledThrough, startDate, takenDates };
+  return { hairs: s.hairs as number, round: s.round as number, settledThrough, startDate, takenDates };
 }
 
 export type DayStatus = 'taken' | 'missed' | 'today' | 'future' | 'before';
