@@ -92,7 +92,9 @@ export function milestoneOf(hairs: number): Milestone {
 export function parseState(raw: unknown): GameState | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const s = raw as Record<string, unknown>;
-  const isDate = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+  // 形だけでなく、実在する日付かも確かめる(2026-13-45 などは弾く)
+  const isDate = (v: unknown) =>
+    typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && addDays(v, 0) === v;
   if (!Number.isInteger(s.hairs) || (s.hairs as number) < 0 || (s.hairs as number) > GOAL) return null;
   if (!Number.isInteger(s.round) || (s.round as number) < 1) return null;
   if (!(s.lastTakenDate === null || isDate(s.lastTakenDate))) return null;

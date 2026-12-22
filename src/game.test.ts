@@ -83,3 +83,51 @@ test('壊れた保存データは読み込まない', () => {
   const ok = { hairs: 3, round: 1, lastTakenDate: null, settledThrough: D };
   assert.deepEqual(parseState(ok), ok);
 });
+
+test('始めた日に飲まなければ、翌日に3本抜ける', () => {
+  const r = settle(game({ hairs: 5 }), addDays(D, 1));
+  assert.equal(r.lost, 3);
+  assert.equal(r.state.hairs, 2);
+});
+
+test('数日あけて開き、判定してから飲み、翌日また判定する', () => {
+  let s = takePill(game({ hairs: 10 }), D); // 23日 11本
+  const r1 = settle(s, addDays(D, 4)); // 24〜26日を忘れた
+  assert.equal(r1.lost, 9);
+  s = takePill(r1.state, addDays(D, 4)); // 27日に飲む
+  assert.equal(s.hairs, 3);
+  const r2 = settle(s, addDays(D, 5));
+  assert.equal(r2.lost, 0);
+  assert.equal(r2.state.hairs, 3);
+});
+
+test('端末の日付が戻っても何も起きない', () => {
+  const r = settle(game({ hairs: 7 }), addDays(D, -3));
+  assert.equal(r.lost, 0);
+  assert.equal(r.state.hairs, 7);
+});
+
+test('2周目でも365本でまた進化できる', () => {
+  const e = evolve(game({ round: 2, hairs: 365 }));
+  assert.deepEqual([e.round, e.hairs], [3, 1]);
+});
+
+test('節目の手前は前の見た目のまま', () => {
+  assert.equal(milestoneOf(0), 'none');
+  assert.equal(milestoneOf(99), 'bedhead');
+  assert.equal(milestoneOf(199), 'nest');
+  assert.equal(milestoneOf(364), 'chicks');
+});
+
+test('いろいろな壊れ方の保存データを弾く', () => {
+  const ok = { hairs: 3, round: 1, lastTakenDate: D, settledThrough: D };
+  const bad: unknown[] = [
+    'text', [1, 2], 42,
+    { ...ok, hairs: 366 }, { ...ok, hairs: 1.5 }, { ...ok, hairs: '3' },
+    { ...ok, round: 0 }, { ...ok, lastTakenDate: 20261223 },
+    { ...ok, settledThrough: undefined }, { ...ok, settledThrough: '2026-13-45' },
+    { ...ok, lastTakenDate: '2027-02-30' },
+  ];
+  for (const b of bad) assert.equal(parseState(b), null, JSON.stringify(b));
+  assert.deepEqual(parseState(ok), ok);
+});

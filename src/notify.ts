@@ -11,8 +11,17 @@ Notifications.setNotificationHandler({
   }),
 });
 
+// 時刻ボタンを連打しても予約が入れ違わないよう、1件ずつ順に処理する
+let queue: Promise<unknown> = Promise.resolve();
+
 /** 予約し直す。許可がもらえなければ false */
-export async function applyReminder(r: Reminder): Promise<boolean> {
+export function applyReminder(r: Reminder): Promise<boolean> {
+  const run = queue.then(() => schedule(r));
+  queue = run.catch(() => undefined);
+  return run;
+}
+
+async function schedule(r: Reminder): Promise<boolean> {
   await Notifications.cancelAllScheduledNotificationsAsync();
   if (!r.enabled) return true;
   let { granted } = await Notifications.getPermissionsAsync();
